@@ -1,4 +1,4 @@
-﻿# ClausePilot
+# ClausePilot
 
 React and TypeScript frontend for the Zycus Track A contract authoring prototype.
 
@@ -17,10 +17,10 @@ Use `npm.cmd run build` for a production bundle and `npm.cmd run lint` for stati
 
 Choose Create contract, then Use sample NDA. Confirm the mappings, load sample data and run analysis. Review the affiliate exception, choose a decision and finalize the draft. Download the Word document.
 
-For custom templates, upload a .docx file with bracketed placeholders in the document body. Confirm unknown field mappings before entering values. The browser extracts the document text for preview and uses the original Word file for export.
+For custom templates, upload a .docx file with bracketed placeholders in the document body. Confirm unknown field mappings before entering values. The API extracts document text for the preview and uses the original file for Word export.
 
 ## Integration
 
-Mock mode is enabled by default. Browser storage holds draft metadata and inputs in localStorage and Word files in IndexedDB. The simulated analysis rules are in src/analysis.ts.
+Live mode is the default. Start the containers in ../backend before opening the app. The Vite dev and preview servers proxy /v1 to http://127.0.0.1:8000.
 
-Set VITE_USE_MOCKS=false and VITE_API_BASE_URL to the FastAPI base URL including its version prefix to use the HTTP adapter in src/api.ts. The routes and response shapes there are proposed integration contracts. The backend must implement them before switching modes.
+To use a different API host, set VITE_API_BASE_URL including the /v1 suffix. For an isolated frontend demo set VITE_USE_MOCKS=true in .env.local and restart Vite. Demo drafts live in browser storage. Keep provider keys in backend/.env.

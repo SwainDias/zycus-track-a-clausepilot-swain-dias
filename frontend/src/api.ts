@@ -1,4 +1,4 @@
-﻿import { extract, generate, sample } from './documents'
+import { extract, generate, sample } from './documents'
 import { sampleInputs } from './data/sample'
 import { analyze } from './analysis'
 import type { Contract, ContractTemplate, ReviewDecision } from './model'
@@ -43,7 +43,7 @@ function seed() {
     draft.inputs = { ...sampleInputs(), 'RECEIVING PARTY': name, 'today:EFFECTIVE DATE': 'yes' }
     if (index === 2) return { ...draft, step: 1 }
     if (index === 1) return analyze(draft)
-    return { ...analyze({ ...draft, decision: { action: 'Rejected', text: '' } }), step: 4 }
+    return { ...analyze({ ...draft, decision: { token: 'SPECIAL CLAUSE, IF ANY', action: 'Rejected', text: '' } }), step: 4 }
   })
   localStorage.setItem(key + 'contracts', JSON.stringify(contracts))
 }
@@ -91,15 +91,25 @@ const mock = {
     return generate(draft, draft.template.id === 'sample' ? undefined : await fileStore(draft.template.id))
   },
 }
-export const demo = import.meta.env.VITE_USE_MOCKS !== 'false'
+export const demo = import.meta.env.VITE_USE_MOCKS === 'true'
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const form = body instanceof FormData
   const response = await fetch((import.meta.env.VITE_API_BASE_URL || '/v1') + path, {
     method: body ? 'POST' : 'GET', headers: form ? {} : { 'Content-Type': 'application/json' },
     body: form ? body : JSON.stringify(body),
   })
-  if (!response.ok) throw new Error('Request failed. Please try again.')
+  if (!response.ok) {
+    const problem = await response.json().catch(() => ({}))
+    const message = typeof problem.detail === 'string' ? problem.detail : problem.detail?.[0]?.msg
+    throw new Error(message || 'Could not reach the contract service. Please retry.')
+  }
   return path.endsWith('/download') ? await response.blob() as T : response.json()
+}
+function changes(draft: Contract) {
+  return {
+    version: draft.version, step: draft.step, name: draft.name, inputs: draft.inputs,
+    templateId: draft.template.id, fields: draft.template.fields,
+  }
 }
 const remote: typeof mock = {
   getTemplates: () => request('/templates'),
@@ -109,11 +119,11 @@ const remote: typeof mock = {
   getContracts: () => request('/drafts'),
   getDraft: id => request('/drafts/' + id),
   createDraft: t => request('/drafts', { templateId: t.id }),
-  saveDraft: d => request('/drafts/' + d.id, d),
-  runAnalysis: d => request('/drafts/' + d.id + '/analysis', d),
+  saveDraft: d => request('/drafts/' + d.id, changes(d)),
+  runAnalysis: d => request('/drafts/' + d.id + '/analysis', changes(d)),
   getWorkflowStatus: id => request('/drafts/' + id + '/status'),
-  submitReviewDecisions: (d, decision) => request('/drafts/' + d.id + '/decisions', { decision }),
-  revalidateDraft: d => request('/drafts/' + d.id + '/revalidate', d),
+  submitReviewDecisions: (d, decision) => request('/drafts/' + d.id + '/decisions', { decision, version: d.version }),
+  revalidateDraft: d => request('/drafts/' + d.id + '/revalidate', changes(d)),
   downloadContract: d => request('/drafts/' + d.id + '/download'),
 }
 export const api = demo ? mock : remote

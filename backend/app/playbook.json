@@ -1,0 +1,13 @@
+{
+  "version": "1.0",
+  "nda": {
+    "payment": "Payment terms are inapplicable to this confidentiality agreement. Omit them.",
+    "disclosure": "Sections 4 and 5 limit disclosure without consent to employees, officers and professional advisors who need the information and have equivalent confidentiality obligations. Any expansion requires human review.",
+    "affiliate": "The Receiving Party may also disclose Confidential Information without prior written consent to its affiliates solely on a need-to-know basis for the Purpose, provided each affiliate is bound by confidentiality obligations no less protective than this Agreement."
+  },
+  "commercial": {
+    "max_payment_days": 60,
+    "rule": "Prototype policy: payment terms must specify a positive number of days up to 60. Clarify exceptions."
+  },
+  "general": "Each required field must be specific. Never infer party names, values, dates or durations. Escalate special requests to a human."
+}

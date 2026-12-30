@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { ArrowRight, Check, Download, Pencil, Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api } from './api'
@@ -9,14 +9,15 @@ import { Button } from './ui'
 
 type Run = (task: () => Promise<Contract>, message?: string) => void
 
-function Finding({ draft, finding, run }: { draft: Contract; finding: ReviewFinding; run: Run }) {
+function Finding({ draft, finding, run, history }: { draft: Contract; finding: ReviewFinding; run: Run; history: boolean }) {
   const { token, suggestion, pending } = finding
+  const decision = draft.decisions?.[token] ?? draft.decision
   const [edit, setEdit] = useState(false)
-  const [text, setText] = useState(draft.decision?.text || suggestion || draft.inputs[token] || '')
+  const [text, setText] = useState((suggestion && decision?.text) || suggestion || draft.inputs[token] || '')
   const field = draft.template.fields.find(f => f.token === token)
   const decide = (action: 'Accepted' | 'Rejected' | 'Edited', text: string) => {
     setEdit(false)
-    run(() => api.submitReviewDecisions(draft, { action, text }))
+    run(() => api.submitReviewDecisions(draft, { token, action, text }))
   }
   return <div className="finding-body">
     <div className="row"><span className="badge blue">{finding.confidence}</span><small>{finding.severity} severity</small></div>
@@ -27,14 +28,14 @@ function Finding({ draft, finding, run }: { draft: Contract; finding: ReviewFind
       <p><strong>Original request</strong>{draft.inputs[token]}</p>
       <p><strong>Standard wording</strong>{draft.template.paragraphs.find(p => p.includes('[' + token + ']'))?.replace('[' + token + ']', '')}</p>
       <p><strong>Suggested wording</strong>{suggestion}</p>
-      {!pending && <p><strong>Decision · {draft.decision?.action}</strong>{draft.decision?.text || 'Standard terms retained.'}</p>}
+      {!pending && <p><strong>Decision · {decision?.action}</strong>{decision?.text || 'Standard terms retained.'}</p>}
       {edit && <textarea aria-label="Edit proposed wording" rows={6} value={text} onChange={e => setText(e.target.value)} />}
-      <div className="row wrap">
+      {!history && <div className="row wrap">
         {edit ? <Button disabled={!text.trim()} onClick={() => decide('Edited', text.trim())}>Approve edit</Button> :
           <Button onClick={() => decide('Accepted', suggestion)}>Accept suggestion</Button>}
         <Button variant="outline" onClick={() => setEdit(!edit)}>{edit ? 'Cancel' : 'Edit wording'}</Button>
         <Button variant="plain" onClick={() => decide('Rejected', '')}>Reject exception</Button>
-      </div>
+      </div>}
     </>}
     {pending && !suggestion && field && <>
       <Field field={field} value={text} change={setText} />
@@ -44,8 +45,8 @@ function Finding({ draft, finding, run }: { draft: Contract; finding: ReviewFind
     </>}
   </div>
 }
-export function Review({ draft, run, go }: { draft: Contract; run: Run; go: (step: number) => void }) {
-  const final = draft.step === 4
+export function Review({ draft, run, go, history, closeHistory }: { draft: Contract; run: Run; go: (step: number) => void; history: boolean; closeHistory: () => void }) {
+  const final = draft.step === 4 && !history
   const [selected, setSelected] = useState(draft.findings.find(f => f.pending)?.token)
   const [severity, setSeverity] = useState('')
   const [filter, setFilter] = useState('')
@@ -80,9 +81,9 @@ export function Review({ draft, run, go }: { draft: Contract; run: Run; go: (ste
           <h2>Review findings</h2>
           <details className="mt-3 mb-3"><summary className="cursor-pointer text-sm text-[#0036b0]">Agent summaries</summary>
             <div className="muted mt-2 space-y-2">
-              <p>Business Analyst checked {draft.template.fields.length} fields and flagged {draft.findings.filter(f => f.confidence === "Needs clarification").length} for clarification.</p>
+              {draft.summaries?.length ? draft.summaries.map(summary => <p key={summary}>{summary}</p>) : <><p>Business Analyst checked {draft.template.fields.length} fields and flagged {draft.findings.filter(f => f.confidence === "Needs clarification").length} for clarification.</p>
               <p>Contract Author populated {draft.template.fields.filter(f => valueOf(draft, f.token)).length} fields.</p>
-              <p>Contract Reviewer identified {draft.findings.filter(f => f.suggestion).length} special requests for review.</p>
+              <p>Contract Reviewer identified {draft.findings.filter(f => f.suggestion).length} special requests for review.</p></>}
             </div>
           </details>
           <p className="muted">{draft.findings.length} total · {draft.findings.length - pending.length} resolved · {pending.length} pending</p>
@@ -105,13 +106,13 @@ export function Review({ draft, run, go }: { draft: Contract; run: Run; go: (ste
             <span><strong>{f.title}</strong><small>{f.category}</small></span>
             <span className={'badge ' + (f.pending ? 'amber' : 'teal')}>{f.pending ? 'Pending' : 'Resolved'}</span>
           </button>
-          {selected === f.token && <Finding draft={draft} finding={f} run={run} />}
+          {selected === f.token && <Finding history={history} draft={draft} finding={f} run={run} />}
         </div>)}
       </section>}
     </div>
     <div className="actions">
       <Button variant="plain" onClick={() => go(1)}><Pencil />Edit contract</Button>
-      {final ? <>
+      {history ? <Button onClick={closeHistory}>Back to final draft</Button> : final ? <>
         <Button variant="plain" onClick={() => go(3)}>Review decisions</Button>
         <Button variant="outline" asChild><Link to="/new"><Plus />Create another</Link></Button>
         <Button onClick={async () => {

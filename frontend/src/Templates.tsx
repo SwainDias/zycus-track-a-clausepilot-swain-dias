@@ -1,8 +1,8 @@
-﻿import { useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, FileText, UploadCloud, X } from 'lucide-react'
 import { api } from './api'
-import { steps, type ContractTemplate, type FieldMapping } from './model'
+import { nda, steps, type ContractTemplate, type FieldMapping } from './model'
 import { Button, ErrorMessage, Loading } from './ui'
 
 export function Stepper({ step, go }: { step: number; go?: (step: number) => void }) {
@@ -81,6 +81,10 @@ export function Mapping({ template, change, next, remove }: {
   const edit = (token: string, patch: Partial<FieldMapping>) => change({
     ...template, fields: template.fields.map(f => f.token === token ? { ...f, ...patch } : f),
   })
+  const standard = (token: string) => template.type === nda && [
+    'DISCLOSING PARTY', 'RECEIVING PARTY', 'EFFECTIVE DATE', 'TERM',
+    'SURVIVAL PERIOD', 'GOVERNING LAW', 'PURPOSE OF DISCLOSURE', 'CONTRACT VALUE', 'COUNTERPARTY', 'INDEMNIFICATION CAP',
+  ].includes(token.toUpperCase().replaceAll('_', ' '))
   const valid = template.fields.length > 0 && template.fields.every(f => f.confirmed && f.label.trim())
   return <>
     <div className="panel toolbar">
@@ -99,10 +103,10 @@ export function Mapping({ template, change, next, remove }: {
               <span className={'badge ' + (f.confirmed ? 'teal' : 'amber')}>{f.confirmed ? 'Confirmed' : 'Check mapping'}</span></div>
             <input aria-label={'Field name for ' + f.token} value={f.label} onChange={e => edit(f.token, { label: e.target.value, confirmed: false })} />
             <div className="row">
-              <select aria-label={'Type for ' + f.token} value={f.type} onChange={e => edit(f.token, { type: e.target.value as FieldMapping['type'], confirmed: false })}>
+              <select disabled={standard(f.token)} aria-label={'Type for ' + f.token} value={f.type} onChange={e => edit(f.token, { type: e.target.value as FieldMapping['type'], confirmed: false })}>
                 {['Text', 'Date', 'Duration', 'Long text', 'Number'].map(t => <option key={t}>{t}</option>)}
               </select>
-              <label className="row"><input type="checkbox" checked={f.required} onChange={e => edit(f.token, { required: e.target.checked })} />Required</label>
+              <label className="row"><input type="checkbox" disabled={standard(f.token)} checked={f.required} onChange={e => edit(f.token, { required: e.target.checked })} />Required</label>
               {!f.confirmed && <Button variant="plain" onClick={() => edit(f.token, { confirmed: true })}>Confirm</Button>}
             </div>
           </div>)}

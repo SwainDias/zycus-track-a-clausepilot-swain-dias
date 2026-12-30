@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, ChevronRight, CircleCheck, Clock3, Download, FileText, Files, FolderOpen, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, X } from 'lucide-react'
@@ -23,7 +23,10 @@ const metrics = [
 const date = (value: string) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 import { download } from './download'
 function Contracts({ dashboard = false }) {
-  const query = useQuery({ queryKey: ['contracts'], queryFn: api.getContracts })
+  const query = useQuery({
+    queryKey: ['contracts'], queryFn: api.getContracts,
+    refetchInterval: q => !demo && q.state.data?.some(d => d.step === 2 && !d.failure) ? 2000 : false,
+  })
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
   const [error, setError] = useState<unknown>()
@@ -65,7 +68,7 @@ function Contracts({ dashboard = false }) {
             <td>{d.inputs['RECEIVING PARTY'] || d.inputs['COUNTERPARTY'] || '—'}</td>
             <td>{d.template.type.includes('Disclosure') ? 'Mutual NDA' : d.template.type}</td>
             <td>{date(d.created)}</td>{!dashboard && <td>{date(d.updated)}</td>}
-            <td><span className={'badge ' + ['gray','gray','blue','amber','teal'][d.step]}>{status(d)}</span></td>
+            <td><span className={'badge ' + ['gray','gray','blue','amber','teal'][d.step]}>{d.failure ? 'Retry analysis' : status(d)}</span></td>
             <td><div className="row">
               {d.step === 4 && <button className="icon" title="Download Word" aria-label={'Download ' + d.name} onClick={e => {
                 e.stopPropagation()
@@ -76,14 +79,14 @@ function Contracts({ dashboard = false }) {
           </tr>)}</tbody>
         </table>
       </div>
-      {!results.length && <p className="empty">No matching contracts. Try changing your search or filters.</p>}
+      {!results.length && <p className="empty">{contracts.length ? 'No matching contracts. Try changing your search or filters.' : 'Create your first contract using a Word template or the sample NDA.'}</p>}
       {dashboard && <Link className="table-footer row" to="/contracts">View all contracts <ArrowRight /></Link>}
     </section>
   </>
 }
 function DraftPage() {
   const id = useParams().id!
-  const query = useQuery({ queryKey: ['draft', id], queryFn: () => api.getDraft(id) })
+  const query = useQuery({ queryKey: ['draft', id], queryFn: () => api.getDraft(id), gcTime: 0 })
   if (query.isPending) return <Loading />
   if (query.error) return <ErrorMessage error={query.error} retry={query.refetch} />
   return <Workflow key={id} initial={query.data} />
@@ -122,7 +125,7 @@ export default function App() {
         <div className="row"><button className="mobile icon" aria-label="Open navigation" onClick={() => setMobile(true)}><Menu /></button>
           <Link to="/" className="muted crumb">Workspace</Link><ChevronRight className="crumb" />{label}
         </div>
-        <div className="row">{demo && <span className="badge blue">Demo mode</span>}<span className="avatar">DS</span><span className="profile">Demo user</span></div>
+        <div className="row">{demo && <span className="badge blue">Demo mode</span>}<span className="avatar">{demo ? 'DS' : 'CP'}</span><span className="profile">{demo ? 'Demo user' : 'Local workspace'}</span></div>
       </header>
       <main><Routes>
         <Route path="/" element={<Contracts dashboard />} />
@@ -135,6 +138,3 @@ export default function App() {
     </div>
   </div>
 }
-
-
-

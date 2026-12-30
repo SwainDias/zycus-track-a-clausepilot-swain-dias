@@ -1,4 +1,4 @@
-﻿export type FieldType = 'Text' | 'Date' | 'Duration' | 'Number' | 'Long text'
+export type FieldType = 'Text' | 'Date' | 'Duration' | 'Number' | 'Long text'
 export interface FieldMapping {
   token: string
   label: string
@@ -16,6 +16,7 @@ export interface ContractTemplate {
 }
 export type BusinessInputs = Record<string, string>
 export interface ReviewDecision {
+  token: string
   action: 'Accepted' | 'Edited' | 'Rejected'
   text: string
 }
@@ -41,6 +42,10 @@ export interface WorkflowState {
   agent: number
   findings: ReviewFinding[]
   decision?: ReviewDecision
+  decisions?: Record<string, ReviewDecision>
+  version?: number
+  summaries?: string[]
+  failure?: string
 }
 export interface Contract extends WorkflowState {
   id: string
@@ -60,14 +65,14 @@ export const displayDate = (date: string) => new Date(date + 'T12:00:00').toLoca
   year: 'numeric', month: 'long', day: 'numeric',
 })
 export const tokenPattern = /\[([^[\]\r\n]+)\]/g
-export const isSpecial = (token: string) => /special clause|special request/i.test(token)
-export const isPayment = (token: string) => /payment terms/i.test(token)
+export const isSpecial = (token: string) => /special clause|special request|additional clause/i.test(token.replaceAll('_', ' '))
+export const isPayment = (token: string) => /payment terms/i.test(token.replaceAll('_', ' '))
 export const applicable = (template: ContractTemplate, token: string) =>
   !(template.type.includes('Disclosure') && isPayment(token))
 export function valueOf(draft: Contract, token: string) {
   const value = draft.inputs[token]?.trim() ?? ''
   if (!applicable(draft.template, token)) return ''
-  if (isSpecial(token)) return draft.decision?.text ?? ''
+  if (isSpecial(token)) return draft.decisions?.[token]?.text ?? draft.decision?.text ?? ''
   if (draft.template.fields.find(field => field.token === token)?.type === 'Date' && /^\d{4}-\d\d-\d\d$/.test(value)) {
     return displayDate(value)
   }
