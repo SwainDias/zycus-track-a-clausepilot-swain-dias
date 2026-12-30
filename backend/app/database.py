@@ -3,19 +3,22 @@ from contextlib import asynccontextmanager
 
 from fastapi import HTTPException
 from psycopg.conninfo import make_conninfo
-from sqlalchemy import String, URL, select
+from sqlalchemy import String, URL, make_url, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .models import Draft, now
 
-password = os.environ["POSTGRES_PASSWORD"]
-params = dict(host="db", dbname="clausepilot", user="clausepilot", password=password)
-conninfo = make_conninfo(**params)
-url = URL.create("postgresql+psycopg", username=params["user"], password=password,
-                 host=params["host"], database=params["dbname"])
-engine = create_async_engine(url, pool_pre_ping=True)
+if hosted := os.getenv("DATABASE_URL"):
+    url = make_url(hosted).set(drivername="postgresql+psycopg")
+    conninfo = url.set(drivername="postgresql").render_as_string(hide_password=False)
+else:
+    password = os.environ["POSTGRES_PASSWORD"]
+    conninfo = make_conninfo(host="db", dbname="clausepilot", user="clausepilot", password=password)
+    url = URL.create("postgresql+psycopg", username="clausepilot", password=password,
+                     host="db", database="clausepilot")
+engine = create_async_engine(url, pool_pre_ping=True, pool_size=2, max_overflow=2)
 session = async_sessionmaker(engine, expire_on_commit=False)
 
 

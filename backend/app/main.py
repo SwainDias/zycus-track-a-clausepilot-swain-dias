@@ -41,8 +41,10 @@ async def lifespan(app: FastAPI):
         if not await db.get(TemplateRow, "sample"):
             sample = make_template(NDA + " (NDA)", SAMPLE)
             db.add(TemplateRow(id="sample", payload=sample.model_dump()))
+    if os.getenv("RENDER") and not storage.remote:
+        raise RuntimeError("Configure private Supabase Storage for Render.")
     await storage.check()
-    async with AsyncConnectionPool(conninfo, min_size=1, max_size=8,
+    async with AsyncConnectionPool(conninfo, min_size=1, max_size=3,
                                    kwargs={"autocommit": True, "prepare_threshold": 0}, open=False) as pool:
         saver = AsyncPostgresSaver(pool)
         await saver.setup()
